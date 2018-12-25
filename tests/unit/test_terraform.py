@@ -1,7 +1,10 @@
 import pytest
-import p10s.terraform as tf
 import shutil
+import tempfile
 from copy import deepcopy
+from pathlib import Path
+
+import p10s.terraform as tf
 
 
 def test_init():
@@ -300,34 +303,18 @@ def test_copy_resource():
                                    'var2': {'default': 1}}}
 
 
-def test_duplicate_variable():
-    v1 = tf.Variable("var1", dict(default=1))
-    v2 = tf.Variable("var1", dict(other=42))
-
-    c = tf.Context(strict=True)
-    c += v1
+@pytest.mark.parametrize("context_class", [tf.Context, tf.HCLContext])
+@pytest.mark.parametrize("a,b", [
+    (tf.Variable("var", dict(default=1)),     tf.Variable("var", dict(other=42))),
+    (tf.Module("mod", dict(default=1)),       tf.Module("mod", dict(other=42))),
+    (tf.Resource("type", "res", dict(val=1)), tf.Resource("type", "res", dict(val=2))),
+    (tf.Data("type", "data", dict(val=1)),    tf.Data("type", "data", dict(val=2))),
+    (tf.Terraform(dict(var1=1)),              tf.Terraform(dict(var2=2)))])
+def test_duplicate_variable(context_class, a, b):
+    c = context_class(strict=True)
+    c += a
     with pytest.raises(tf.DuplicateBlockError):
-        c += v2
-
-
-def test_duplicate_resource():
-    r1 = tf.Resource("type", "name", dict(var1='val1'))
-    r2 = tf.Resource("type", "name", dict(var2='val2'))
-
-    c = tf.Context(strict=True)
-    c += r1
-    with pytest.raises(tf.DuplicateBlockError):
-        c += r2
-
-
-def test_duplicate_terraform():
-    t1 = tf.Terraform(dict(var1='val1'))
-    t2 = tf.Terraform(dict(var2='val2'))
-
-    c = tf.Context(strict=True)
-    c += t1
-    with pytest.raises(tf.DuplicateBlockError):
-        c += t2
+        c += b
 
 
 def test_output1():
@@ -384,3 +371,20 @@ def test_outputs():
         c='${var.c}')
     assert {'output': {'a': {'value': 'b'},
                        'c': {'value': '${var.c}'}}} == c.data
+
+
+@pytest.mark.xfail
+@pytest.mark.parametrize("data_file", ['hcl_context_data/a.hcl',
+                                       'hcl_context_data/b.hcl'])
+def test_hcl_context_1(fixtures_dir, data_file):
+    input = open(fixtures_dir / data_file).read()
+    try:
+        output = tempfile.NamedTemporaryFile(delete=False)
+        c = tf.HCLContext(output=output.name)
+        c += tf.many_from_hcl(input)
+
+        c.render()
+
+        assert open(output.name).read() == input
+    finally:
+        Path(output.name).unlink()

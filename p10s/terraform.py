@@ -119,8 +119,8 @@ class Context(BaseContext):
 
         super().__init__(*args, **kwargs)
 
-    def _merge_in(self, values):
-        self.data = merge_dicts(self.data, values)
+    def _merge_in(self, block):
+        self.data = merge_dicts(self.data, block.data)
         return self
 
     def add(self, block):
@@ -131,7 +131,7 @@ class Context(BaseContext):
                 existing = self.lookup(b._key())
                 if existing is not None:
                     raise DuplicateBlockError(existing, block)
-            self._merge_in(b.data)
+            self._merge_in(b)
         return self
 
     def lookup(self, key):
@@ -163,6 +163,38 @@ class Context(BaseContext):
     def render(self):
         with self._output_stream() as tf_json:
             tf_json.write(json.dumps(self.data, indent=4, sort_keys=True))
+
+
+class HCLContext(Context):
+    """Context for terraform files which outputs ``.hcl`` files insteas of
+``.tf.json``.
+
+Unlike tf.Context the order of data in the output is the same as the
+order the objects are added to the context.
+
+    """
+    output_file_extension = '.hcl'
+
+    def __init__(self, *args, data=None, **kwargs):
+        if data is None:
+            data = []
+
+        super().__init__(*args, data=data, **kwargs)
+
+    def _merge_in(self, block):
+        self.data.append(block)
+        return self
+
+    def lookup(self, key):
+        for b in self.data:
+            if b._key() == key:
+                return b
+        return None
+
+    def render(self):
+        with self._output_stream() as tf_json:
+            for block in self.data:
+                block.render_as_hcl(tf_json, indent_level=0)
 
 
 class DuplicateBlockError(ValueError):
@@ -212,6 +244,9 @@ class TerraformBlock():
     def __eq__(self, other):
         return self.__dict__ == other.__dict__
 
+    def render_as_hcl(self, output=None, indent_level=0):
+        raise NotImplementedError()  # pragma: no cover
+
 
 class NoArgsBlock(TerraformBlock):
     def __init__(self, body):
@@ -227,6 +262,11 @@ class NoArgsBlock(TerraformBlock):
 
     def __repr__(self):
         return "#<%s %s>" % (self.KIND, len(self.body))
+
+    def render_as_hcl(self, output=None, indent_level=0):
+        output.write(self.KIND)
+        output.write(" {")
+        output.write("}")
 
 
 class NameBlock(TerraformBlock):
