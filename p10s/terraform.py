@@ -83,14 +83,12 @@ corresponsding block. As pyterranetes only actually generates
 ``.tf.json`` and not ``.tf`` (hcl) files, there is also no ambiguity
 in the output.
 """
-
 import json
 from copy import deepcopy
 import collections.abc
 import subprocess
-import os
-import sys
 import warnings
+import shutil
 
 from p10s.loads import hcl
 from p10s.utils import merge_dicts
@@ -196,23 +194,19 @@ order the objects are added to the context.
         return None
 
     def render_to_io(self, io):
-        for block in self.data:
-            block.render_as_hcl(io)
+        return [block.render_as_hcl(io) for block in self.data]
 
     def terraform_exists(self):
-        which_terraform = subprocess.call("which terraformx",
-                                          shell=True,
-                                          stdout=open(os.devnull, "w"),
-                                          stderr=sys.stdout)
-        return which_terraform == 0
+        return shutil.which('terraform') is not None
 
     def render(self):
         with self._output_stream() as hcl_output:
-            return self.render_to_io(hcl_output)
+            self.render_to_io(hcl_output)
         if self.terraform_exists():
-            subprocess.check_call(["terraform", "fmt", self.output])
+            subprocess.check_call(["terraform", "fmt", "-write=true", self.output])
         else:
             warnings.warn("terraform executable not found, HCLContext output will not be in canonical format")
+        return self
 
 
 class DuplicateBlockError(ValueError):

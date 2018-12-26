@@ -7,6 +7,7 @@ import io
 import os
 
 import p10s.terraform as tf
+from p10s.loads import hcl
 
 
 def test_init():
@@ -391,13 +392,13 @@ def test_outputs():
 @pytest.mark.parametrize("value, expected", [
     ({}, "{\n}\n"),
     ({1: 2}, "{\n1 = 2\n}\n"),
-    ({1: {2: 3}}, "{\n1 = {\n2 = 3\n}\n\n}\n"),
+    ({1: {2: "3"}}, "{\n1 = {\n2 = \"3\"\n}\n\n}\n"),
     ([1, 2], "[1,\n2]")
 ])
 def test_render_as_hcl(value, expected):
     out = io.StringIO()
     tf._render_as_hcl(out, value)
-    assert out.getvalue() == expected
+    assert hcl(out.getvalue()) == value  # expected
 
 
 @pytest.mark.parametrize("block, expected", [
