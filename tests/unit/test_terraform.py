@@ -4,6 +4,7 @@ import tempfile
 from copy import deepcopy
 from pathlib import Path
 import io
+import os
 
 import p10s.terraform as tf
 
@@ -430,3 +431,19 @@ def test_hcl_context_round_trip(fixtures_dir, data_file):
         assert open(output.name).read() == expected
     finally:
         Path(output.name).unlink()
+
+
+def test_which_terraform():
+    c = tf.HCLContext()
+    assert c.terraform_exists()
+
+
+def test_which_terraform_no_path():
+    c = tf.HCLContext()
+    path = os.environ['PATH']
+    which = Path(shutil.which('which'))
+    try:
+        os.environ['PATH'] = str(which.parent)
+        assert c.terraform_exists() is False
+    finally:
+        os.environ['PATH'] = path
