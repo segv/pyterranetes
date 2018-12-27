@@ -94,7 +94,7 @@ import os
 from p10s.loads import hcl
 from p10s.utils import merge_dicts
 from p10s.base import BaseContext
-from pprint import pformat
+from pprint import pformat, pprint  # noqa: F401
 
 
 class Context(BaseContext):
@@ -295,7 +295,7 @@ def _render_as_hcl(output, value):
             output.write("\n")
         output.write("}\n")
     elif isinstance(value, (list, tuple)):
-        output.write("[")
+        output.write("[\n")
         if len(value) == 0:
             pass
         elif len(value) == 1:
