@@ -479,9 +479,8 @@ def test_which_terraform():
 def test_which_terraform_no_path():
     c = tf.HCLContext()
     path = os.environ['PATH']
-    which = Path(shutil.which('which'))
+    os.environ['PATH'] = ""
     try:
-        os.environ['PATH'] = str(which.parent)
         assert c.terraform_exists() is False
     finally:
         os.environ['PATH'] = path
