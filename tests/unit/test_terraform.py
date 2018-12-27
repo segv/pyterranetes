@@ -449,7 +449,7 @@ def test_hcl_context_add_block(fixtures_dir, block, expected):
                                        'hcl_context_data/array',
                                        'hcl_context_data/variable_without_name'])
 def test_hcl_context_round_trip(fixtures_dir, data_file):
-    input = open(fixtures_dir / (data_file + '_in.hcl')).read()
+    input = (fixtures_dir / (data_file + '_in.hcl')).open().read()
     try:
         output = tempfile.NamedTemporaryFile(delete=False)
         c = tf.HCLContext(output=output.name)
@@ -457,7 +457,7 @@ def test_hcl_context_round_trip(fixtures_dir, data_file):
 
         c.render()
 
-        expected = open(fixtures_dir / (data_file + '_out.hcl')).read()
+        expected = (fixtures_dir / (data_file + '_out.hcl')).open().read()
         actual = open(output.name).read()
         try:
             assert actual == expected

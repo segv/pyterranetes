@@ -204,7 +204,7 @@ order the objects are added to the context.
         with self._output_stream() as hcl_output:
             self.render_to_io(hcl_output)
         if self.terraform_exists():
-            subprocess.check_call(["terraform", "fmt", "-write=true", self.output],
+            subprocess.check_call(["terraform", "fmt", "-write=true", str(self.output.resolve())],
                                   stdout=open(os.devnull, "w"))
         else:
             warnings.warn("terraform executable not found, HCLContext output will not be in canonical format")
