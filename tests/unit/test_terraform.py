@@ -447,7 +447,7 @@ def test_hcl_context_add_block(fixtures_dir, block, expected):
 @pytest.mark.parametrize("data_file", ['hcl_context_data/a',
                                        'hcl_context_data/b',
                                        'hcl_context_data/array',
-                                       'hcl_context_data/key_without_name'])
+                                       'hcl_context_data/variable_without_name'])
 def test_hcl_context_round_trip(fixtures_dir, data_file):
     input = open(fixtures_dir / (data_file + '_in.hcl')).read()
     try:
