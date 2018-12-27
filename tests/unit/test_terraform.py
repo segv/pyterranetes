@@ -3,11 +3,13 @@ import shutil
 import tempfile
 from copy import deepcopy
 from pathlib import Path
+from pprint import pprint, pformat  # noqa: F401
 import io
 import os
+import json
+
 
 import p10s.terraform as tf
-from p10s.loads import hcl
 
 
 def test_init():
@@ -306,13 +308,19 @@ def test_copy_resource():
                                    'var2': {'default': 1}}}
 
 
+def _terraform_as_pytest_id(v):
+    if isinstance(v, tf.TerraformBlock):
+        return v.short_repr()
+
+
 @pytest.mark.parametrize("context_class", [tf.Context, tf.HCLContext])
 @pytest.mark.parametrize("a,b", [
     (tf.Variable("var", dict(default=1)),     tf.Variable("var", dict(other=42))),
     (tf.Module("mod", dict(default=1)),       tf.Module("mod", dict(other=42))),
     (tf.Resource("type", "res", dict(val=1)), tf.Resource("type", "res", dict(val=2))),
     (tf.Data("type", "data", dict(val=1)),    tf.Data("type", "data", dict(val=2))),
-    (tf.Terraform(dict(var1=1)),              tf.Terraform(dict(var2=2)))])
+    (tf.Terraform(dict(var1=1)),              tf.Terraform(dict(var2=2)))],
+                         ids=_terraform_as_pytest_id)
 def test_duplicate_terraform_block(context_class, a, b):
     c = context_class(strict=True)
     c += a
@@ -326,7 +334,8 @@ def test_duplicate_terraform_block(context_class, a, b):
     (tf.Module("mod", dict(default=1)),       tf.Variable("mod", dict(default=1))),
     (tf.Resource("res1", "res", dict(val=1)), tf.Resource("res2", "res", dict(val=2))),
     (tf.Data("type1", "data", dict(val=1)),   tf.Data("type2", "data", dict(val=2))),
-    (tf.Data("type", "data1", dict(val=1)),   tf.Data("type", "data2", dict(val=2)))])
+    (tf.Data("type", "data1", dict(val=1)),   tf.Data("type", "data2", dict(val=2)))],
+                         ids=_terraform_as_pytest_id)
 def test_different_terraform_block(context_class, a, b):
     c = context_class(strict=True)
     c += a
@@ -389,16 +398,34 @@ def test_outputs():
                        'c': {'value': '${var.c}'}}} == c.data
 
 
-@pytest.mark.parametrize("value, expected", [
-    ({}, "{\n}\n"),
-    ({1: 2}, "{\n1 = 2\n}\n"),
-    ({1: {2: "3"}}, "{\n1 = {\n2 = \"3\"\n}\n\n}\n"),
-    ([1, 2], "[1,\n2]")
-])
-def test_render_as_hcl(value, expected):
+def _obj_as_pytest_id(obj):
+    return json.dumps(obj)
+
+
+@pytest.mark.parametrize("body",
+                         [{},
+                          {"value": 2},
+                          {"a": {"b": "3"}},
+                          {"list": []},
+                          {"list": [1]},
+                          {"list": [1, 2, "#"]},
+                          {"list": [{}]},
+                          {"list": [{"a": "2"}, 2]}],
+                         ids=_obj_as_pytest_id)
+@pytest.mark.parametrize("block",
+                         [tf.Terraform(), tf.Variable("var"), tf.Resource("t", "n")],
+                         ids=_terraform_as_pytest_id)
+def test_render_as_hcl(body, block):
     out = io.StringIO()
-    tf._render_as_hcl(out, value)
-    assert hcl(out.getvalue()) == value  # expected
+    block = deepcopy(block)
+    block.body = body
+    block.render_as_hcl(out)
+    out = out.getvalue()
+    try:
+        assert tf.from_hcl(out) == block
+    except Exception as e:
+        print(pformat(block), "->", pformat(out))
+        raise(e)
 
 
 @pytest.mark.parametrize("block, expected", [
@@ -418,7 +445,9 @@ def test_hcl_context_add_block(fixtures_dir, block, expected):
 
 # @pytest.mark.xfail
 @pytest.mark.parametrize("data_file", ['hcl_context_data/a',
-                                       'hcl_context_data/b'])
+                                       'hcl_context_data/b',
+                                       'hcl_context_data/array',
+                                       'hcl_context_data/key_without_name'])
 def test_hcl_context_round_trip(fixtures_dir, data_file):
     input = open(fixtures_dir / (data_file + '_in.hcl')).read()
     try:
@@ -429,7 +458,15 @@ def test_hcl_context_round_trip(fixtures_dir, data_file):
         c.render()
 
         expected = open(fixtures_dir / (data_file + '_out.hcl')).read()
-        assert open(output.name).read() == expected
+        actual = open(output.name).read()
+        try:
+            assert actual == expected
+        except Exception as e:
+            print("Generated:")
+            pprint(actual)
+            print("Expected:")
+            pprint(expected)
+            raise e
     finally:
         Path(output.name).unlink()
 

@@ -89,6 +89,7 @@ import collections.abc
 import subprocess
 import warnings
 import shutil
+import os
 
 from p10s.loads import hcl
 from p10s.utils import merge_dicts
@@ -203,7 +204,8 @@ order the objects are added to the context.
         with self._output_stream() as hcl_output:
             self.render_to_io(hcl_output)
         if self.terraform_exists():
-            subprocess.check_call(["terraform", "fmt", "-write=true", self.output])
+            subprocess.check_call(["terraform", "fmt", "-write=true", self.output],
+                                  stdout=open(os.devnull, "w"))
         else:
             warnings.warn("terraform executable not found, HCLContext output will not be in canonical format")
         return self
@@ -236,7 +238,12 @@ class TerraformBlock():
         corresponding object.
 
         """
-        return self._body()
+        return self._get_body()
+
+    @body.setter
+    def body(self, value):
+        self._set_body(value)
+        return self
 
     def update(self, new_body_values):
         """Merges in ``new_body_values`` with this block's body. Does not
@@ -247,7 +254,10 @@ class TerraformBlock():
         merge_dicts(self.body, new_body_values)
         return self
 
-    def _body(self):
+    def _get_body(self):
+        raise NotImplementedError()  # pragma: no cover
+
+    def _set_body(self, value):
         raise NotImplementedError()  # pragma: no cover
 
     def _key(self):
@@ -259,11 +269,19 @@ class TerraformBlock():
     def render_as_hcl(self, output=None):
         raise NotImplementedError()  # pragma: no cover
 
+    def short_repr(self, output=None):
+        raise NotImplementedError()  # pragma: no cover
+
+    def __eq__(self, other):
+        return self.__dict__ == other.__dict__
+
 
 def _render_as_hcl_string(output, string):
-    output.write('"')
-    output.write(string.replace('"', '\\"'))
-    output.write('"')
+    output.write(_format_as_hcl_string(string))
+
+
+def _format_as_hcl_string(string):
+    return '"%s"' % string.replace('"', '\\"')
 
 
 def _render_as_hcl(output, value):
@@ -292,19 +310,20 @@ def _render_as_hcl(output, value):
     elif isinstance(value, (int, float)):
         output.write(str(value))
     elif isinstance(value, str):
-        output.write("\"")
         _render_as_hcl_string(output, value)
-        output.write("\"")
 
 
 class NoArgsBlock(TerraformBlock):
-    def __init__(self, body):
+    def __init__(self, body=None):
         super().__init__({
             self.KIND: body or {}
         })
 
-    def _body(self):
+    def _get_body(self):
         return self.data[self.KIND]
+
+    def _set_body(self, body):
+        self.data[self.KIND] = body
 
     def _key(self):
         return [self.KIND]
@@ -317,6 +336,9 @@ class NoArgsBlock(TerraformBlock):
         output.write(" ")
         _render_as_hcl(output, self.body)
 
+    def short_repr(self, output=None):
+        return "%s {%s}" % (self.KIND, "..." if self.body else "")
+
 
 class NameBlock(TerraformBlock):
     def __init__(self, name, body=None):
@@ -327,8 +349,11 @@ class NameBlock(TerraformBlock):
             }
         })
 
-    def _body(self):
+    def _get_body(self):
         return self.data[self.KIND][self.name]
+
+    def _set_body(self, body):
+        self.data[self.KIND][self.name] = body
 
     @property
     def name(self):
@@ -353,6 +378,9 @@ class NameBlock(TerraformBlock):
         _render_as_hcl_string(output, self.name)
         _render_as_hcl(output, self.body)
 
+    def short_repr(self, output=None):
+        return "%s %s {%s}" % (self.KIND, _format_as_hcl_string(self.name), "..." if self.body else "")
+
 
 class TypeNameBlock(TerraformBlock):
     def __init__(self, type, name, body=None):
@@ -366,8 +394,11 @@ class TypeNameBlock(TerraformBlock):
             }
         })
 
-    def _body(self):
+    def _get_body(self):
         return self.data[self.KIND][self._type][self._name]
+
+    def _set_body(self, body):
+        self.data[self.KIND][self._type][self._name] = body
 
     @property
     def type(self):
@@ -402,6 +433,9 @@ class TypeNameBlock(TerraformBlock):
         output.write(" ")
         _render_as_hcl_string(output, self.name)
         _render_as_hcl(output, self.body)
+
+    def short_repr(self, output=None):
+        return "%s %s %s {%s}" % (self.KIND, _format_as_hcl_string(self.type), _format_as_hcl_string(self.name), "..." if self.body else "")
 
 
 class Terraform(NoArgsBlock):
