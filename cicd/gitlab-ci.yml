@@ -2,31 +2,30 @@
 
 before_script:
   - pip install -q -r requirements_dev.txt
+  - source ~/.bashrc
 
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
 
 stages: [ test-python, test-docs, deploy ]
 
-test:py35: &test-python
+test:python:
   stage: test-python
-  image: python:3.5
-  script: [ tox -e py35 ]
+  image: registry.gitlab.com/sig11/pyterranetes/cicd:20181227
+  script: [ "pyenv local 3.5.6 3.6.8 3.7.2 && tox" ]
   coverage: '/^TOTAL.*\s(\d+)%\s*$/'
 
-test:py36:
-  <<: *test-python
-  image: python:3.6
-  script: [ tox -e py36 ]
-
-test:py37:
-  <<: *test-python
-  image: python:3.7
-  script: [ tox -e py37 ]
+# test:3.6:
+#   <<: *run-tests
+#   script: [ "source ~/.bashrc && pyenv shell 3.6.8 && ./tests/run" ]
+# 
+# test:3.7:
+#   <<: *run-tests
+#   script: [ "source ~/.bashrc && pyenv shell 3.7.2 && ./tests/run" ]
 
 test:build-docs: &make-docs
   stage: test-docs
-  image: python:3.7
+  image: registry.gitlab.com/sig11/pyterranetes/cicd:20181227
   script:
     - pip3 install --upgrade --force-reinstall -e .
     - sphinx-build -W ./docs ./public
