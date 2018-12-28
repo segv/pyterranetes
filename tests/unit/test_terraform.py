@@ -7,8 +7,6 @@ from pprint import pprint, pformat  # noqa: F401
 import io
 import os
 import json
-import glob
-import re
 
 
 import p10s.terraform as tf
@@ -445,11 +443,13 @@ def test_hcl_context_add_block(fixtures_dir, block, expected):
     assert output.getvalue() == expected
 
 
-@pytest.mark.parametrize("input_filename",
-                         glob.glob(str(Path(__file__).parent.parent / 'fixtures' / 'hcl_context_data') + "/*_in.hcl"))
-def test_hcl_context_round_trip(fixtures_dir, input_filename):
-    expected_filename = Path(re.sub(r"_in[.]hcl$", "_out.hcl", input_filename))
-    input = Path(input_filename)
+# @pytest.mark.xfail
+@pytest.mark.parametrize("data_file", ['hcl_context_data/a',
+                                       'hcl_context_data/b',
+                                       'hcl_context_data/array',
+                                       'hcl_context_data/variable_without_name'])
+def test_hcl_context_round_trip(fixtures_dir, data_file):
+    input = (fixtures_dir / (data_file + '_in.hcl')).open().read()
     try:
         output = tempfile.NamedTemporaryFile(delete=False)
         c = tf.HCLContext(output=output.name)
@@ -457,7 +457,7 @@ def test_hcl_context_round_trip(fixtures_dir, input_filename):
 
         c.render()
 
-        expected = expected_filename.open().read()
+        expected = (fixtures_dir / (data_file + '_out.hcl')).open().read()
         actual = open(output.name).read()
         try:
             assert actual == expected
