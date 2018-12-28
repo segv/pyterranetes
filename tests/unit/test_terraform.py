@@ -7,6 +7,7 @@ from pprint import pprint, pformat  # noqa: F401
 import io
 import os
 import json
+import re
 
 
 import p10s.terraform as tf
@@ -443,21 +444,36 @@ def test_hcl_context_add_block(fixtures_dir, block, expected):
     assert output.getvalue() == expected
 
 
-# @pytest.mark.xfail
-@pytest.mark.parametrize("data_file", ['hcl_context_data/a',
-                                       'hcl_context_data/b',
-                                       'hcl_context_data/array',
-                                       'hcl_context_data/variable_without_name'])
-def test_hcl_context_round_trip(fixtures_dir, data_file):
-    input = (fixtures_dir / (data_file + '_in.hcl')).open().read()
+def _find_hcl_input_files():
+    files = []
+    hcl_context_data = Path(__file__).parent.parent / 'fixtures' / 'hcl_context_data'
+
+    for maybe in [str(p) for p in hcl_context_data.glob("*_in.hcl")]:
+        expected = Path(re.sub(r"_in[.]hcl$", "_out.hcl", maybe))
+        if expected.exists():
+            files.append((Path(os.path.relpath(maybe, str(hcl_context_data))),
+                          Path(os.path.relpath(str(expected), str(hcl_context_data)))))
+    return files
+
+
+def _find_hcl_input_files_ids(path):
+    return str(path)
+
+
+@pytest.mark.parametrize("input_path, expected_path",
+                         _find_hcl_input_files(),
+                         ids=_find_hcl_input_files_ids)
+def test_hcl_context_round_trip(fixtures_dir, input_path, expected_path):
+    input_path = fixtures_dir / 'hcl_context_data' / input_path
+    expected_path = fixtures_dir / 'hcl_context_data' / expected_path
     try:
         output = tempfile.NamedTemporaryFile(delete=False)
         c = tf.HCLContext(output=output.name)
-        c += tf.many_from_hcl(input)
+        c += tf.many_from_hcl(input_path)
 
         c.render()
 
-        expected = (fixtures_dir / (data_file + '_out.hcl')).open().read()
+        expected = expected_path.open().read()
         actual = open(output.name).read()
         try:
             assert actual == expected
