@@ -3,6 +3,7 @@ import shutil
 import tempfile
 from copy import deepcopy
 from pathlib import Path
+import io
 
 import p10s.terraform as tf
 
@@ -310,11 +311,24 @@ def test_copy_resource():
     (tf.Resource("type", "res", dict(val=1)), tf.Resource("type", "res", dict(val=2))),
     (tf.Data("type", "data", dict(val=1)),    tf.Data("type", "data", dict(val=2))),
     (tf.Terraform(dict(var1=1)),              tf.Terraform(dict(var2=2)))])
-def test_duplicate_variable(context_class, a, b):
+def test_duplicate_terraform_block(context_class, a, b):
     c = context_class(strict=True)
     c += a
     with pytest.raises(tf.DuplicateBlockError):
         c += b
+
+
+@pytest.mark.parametrize("context_class", [tf.Context, tf.HCLContext])
+@pytest.mark.parametrize("a,b", [
+    (tf.Variable("var", dict(default=1)),     tf.Variable("var2", dict(default=1))),
+    (tf.Module("mod", dict(default=1)),       tf.Variable("mod", dict(default=1))),
+    (tf.Resource("res1", "res", dict(val=1)), tf.Resource("res2", "res", dict(val=2))),
+    (tf.Data("type1", "data", dict(val=1)),   tf.Data("type2", "data", dict(val=2))),
+    (tf.Data("type", "data1", dict(val=1)),   tf.Data("type", "data2", dict(val=2)))])
+def test_different_terraform_block(context_class, a, b):
+    c = context_class(strict=True)
+    c += a
+    c += b
 
 
 def test_output1():
@@ -373,11 +387,38 @@ def test_outputs():
                        'c': {'value': '${var.c}'}}} == c.data
 
 
-@pytest.mark.xfail
-@pytest.mark.parametrize("data_file", ['hcl_context_data/a.hcl',
-                                       'hcl_context_data/b.hcl'])
-def test_hcl_context_1(fixtures_dir, data_file):
-    input = open(fixtures_dir / data_file).read()
+@pytest.mark.parametrize("value, expected", [
+    ({}, "{\n}\n"),
+    ({1: 2}, "{\n1 = 2\n}\n"),
+    ({1: {2: 3}}, "{\n1 = {\n2 = 3\n}\n\n}\n"),
+    ([1, 2], "[1,\n2]")
+])
+def test_render_as_hcl(value, expected):
+    out = io.StringIO()
+    tf._render_as_hcl(out, value)
+    assert out.getvalue() == expected
+
+
+@pytest.mark.parametrize("block, expected", [
+    (tf.Terraform(body={'var': 'val'}), """terraform {
+var = "val"
+}
+"""),
+])
+def test_hcl_context_add_block(fixtures_dir, block, expected):
+    c = tf.HCLContext()
+    c += block
+
+    output = io.StringIO()
+    c.render_to_io(output)
+    assert output.getvalue() == expected
+
+
+# @pytest.mark.xfail
+@pytest.mark.parametrize("data_file", ['hcl_context_data/a',
+                                       'hcl_context_data/b'])
+def test_hcl_context_round_trip(fixtures_dir, data_file):
+    input = open(fixtures_dir / (data_file + '_in.hcl')).read()
     try:
         output = tempfile.NamedTemporaryFile(delete=False)
         c = tf.HCLContext(output=output.name)
@@ -385,6 +426,7 @@ def test_hcl_context_1(fixtures_dir, data_file):
 
         c.render()
 
-        assert open(output.name).read() == input
+        expected = open(fixtures_dir / (data_file + '_out.hcl')).read()
+        assert open(output.name).read() == expected
     finally:
         Path(output.name).unlink()

@@ -87,6 +87,10 @@ in the output.
 import json
 from copy import deepcopy
 import collections.abc
+import subprocess
+import os
+import sys
+import warnings
 
 from p10s.loads import hcl
 from p10s.utils import merge_dicts
@@ -191,10 +195,24 @@ order the objects are added to the context.
                 return b
         return None
 
+    def render_to_io(self, io):
+        for block in self.data:
+            block.render_as_hcl(io)
+
+    def terraform_exists(self):
+        which_terraform = subprocess.call("which terraformx",
+                                          shell=True,
+                                          stdout=open(os.devnull, "w"),
+                                          stderr=sys.stdout)
+        return which_terraform == 0
+
     def render(self):
-        with self._output_stream() as tf_json:
-            for block in self.data:
-                block.render_as_hcl(tf_json, indent_level=0)
+        with self._output_stream() as hcl_output:
+            return self.render_to_io(hcl_output)
+        if self.terraform_exists():
+            subprocess.check_call(["terraform", "fmt", self.output])
+        else:
+            warnings.warn("terraform executable not found, HCLContext output will not be in canonical format")
 
 
 class DuplicateBlockError(ValueError):
@@ -244,8 +262,45 @@ class TerraformBlock():
     def __eq__(self, other):
         return self.__dict__ == other.__dict__
 
-    def render_as_hcl(self, output=None, indent_level=0):
+    def render_as_hcl(self, output=None):
         raise NotImplementedError()  # pragma: no cover
+
+
+def _render_as_hcl_string(output, string):
+    output.write('"')
+    output.write(string.replace('"', '\\"'))
+    output.write('"')
+
+
+def _render_as_hcl(output, value):
+    if isinstance(value, collections.abc.Mapping):
+        output.write("{\n")
+        if len(value) > 0:
+            for k, v in value.items():
+                output.write(str(k))
+                output.write(" = ")
+                _render_as_hcl(output, v)
+            output.write("\n")
+        output.write("}\n")
+    elif isinstance(value, (list, tuple)):
+        output.write("[")
+        if len(value) == 0:
+            pass
+        elif len(value) == 1:
+            _render_as_hcl(output, value[0])
+        else:
+            _render_as_hcl(output, value[0])
+            for v in value[1:]:
+                output.write(",")
+                output.write("\n")
+                _render_as_hcl(output, v)
+        output.write("]")
+    elif isinstance(value, (int, float)):
+        output.write(str(value))
+    elif isinstance(value, str):
+        output.write("\"")
+        _render_as_hcl_string(output, value)
+        output.write("\"")
 
 
 class NoArgsBlock(TerraformBlock):
@@ -263,10 +318,10 @@ class NoArgsBlock(TerraformBlock):
     def __repr__(self):
         return "#<%s %s>" % (self.KIND, len(self.body))
 
-    def render_as_hcl(self, output=None, indent_level=0):
+    def render_as_hcl(self, output=None):
         output.write(self.KIND)
-        output.write(" {")
-        output.write("}")
+        output.write(" ")
+        _render_as_hcl(output, self.body)
 
 
 class NameBlock(TerraformBlock):
@@ -297,6 +352,12 @@ class NameBlock(TerraformBlock):
 
     def __repr__(self):
         return "#<%s %s %s>" % (self.KIND, self.name, len(self.body))
+
+    def render_as_hcl(self, output=None):
+        output.write(self.KIND)
+        output.write(" ")
+        _render_as_hcl_string(output, self.name)
+        _render_as_hcl(output, self.body)
 
 
 class TypeNameBlock(TerraformBlock):
@@ -339,6 +400,14 @@ class TypeNameBlock(TerraformBlock):
 
     def __repr__(self):
         return "#<%s %s %s %s>" % (self.KIND, self.type, self.name, len(self.body))
+
+    def render_as_hcl(self, output=None):
+        output.write(self.KIND)
+        output.write(" ")
+        _render_as_hcl_string(output, self.type)
+        output.write(" ")
+        _render_as_hcl_string(output, self.name)
+        _render_as_hcl(output, self.body)
 
 
 class Terraform(NoArgsBlock):
