@@ -1,34 +1,35 @@
 # -*- yaml -*-
 
 before_script:
-  - pip install -q -r requirements_dev.txt
   - source ~/.bashrc
+  - pyenv local 3.5.6 3.6.8 3.7.2
 
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
 
 stages: [ test-python, test-docs, deploy ]
 
-test:python:
+test:py35: &test-python
   stage: test-python
   image: registry.gitlab.com/sig11/pyterranetes/cicd:20181227
-  script: [ "pyenv local 3.5.6 3.6.8 3.7.2 && tox" ]
+  script: [ tox -e py35 ]
   coverage: '/^TOTAL.*\s(\d+)%\s*$/'
 
-# test:3.6:
-#   <<: *run-tests
-#   script: [ "source ~/.bashrc && pyenv shell 3.6.8 && ./tests/run" ]
-# 
-# test:3.7:
-#   <<: *run-tests
-#   script: [ "source ~/.bashrc && pyenv shell 3.7.2 && ./tests/run" ]
+test:py36:
+  <<: *test-python
+  script: [ tox -e py36 ]
+
+test:py37:
+  <<: *test-python
+  script: [ tox -e py37 ]
 
 test:build-docs: &make-docs
   stage: test-docs
   image: registry.gitlab.com/sig11/pyterranetes/cicd:20181227
   script:
-    - source ~/.bashrc && pyenv shell 3.7.2 && pip install -e .
-    - source ~/.bashrc && pyenv shell 3.7.2 && sphinx-build -W ./docs ./public
+    - pyenv shell 3.7.2
+    - pip install -e .
+    - sphinx-build -W ./docs ./public
 
 pages:
   <<: *make-docs

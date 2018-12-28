@@ -18,11 +18,13 @@ RUN bash -c "source ~/.bashrc && pyenv install 3.5.6"
 RUN bash -c "source ~/.bashrc && pyenv install 3.6.8"
 RUN bash -c "source ~/.bashrc && pyenv install 3.7.2"
 
-# ADD ./requirements_dev.txt /opt/pyterranetes/
+RUN bash -c "source ~/.bashrc && pyenv global 3.7.2"
 
-# RUN bash -c "source ~/.bashrc && pyenv shell 3.5.6 && pip install --upgrade pip && pip install -r /opt/pyterranetes/requirements_dev.txt"
-# RUN bash -c "source ~/.bashrc && pyenv shell 3.6.8 && pip install --upgrade pip && pip install -r /opt/pyterranetes/requirements_dev.txt"
-# RUN bash -c "source ~/.bashrc && pyenv shell 3.7.2 && pip install --upgrade pip && pip install -r /opt/pyterranetes/requirements_dev.txt"
+ADD ./requirements_dev.txt /opt/pyterranetes/
+
+RUN bash -c "source ~/.bashrc && pyenv shell 3.5.6 && pip install --upgrade pip && pip install -r /opt/pyterranetes/requirements_dev.txt"
+RUN bash -c "source ~/.bashrc && pyenv shell 3.6.8 && pip install --upgrade pip && pip install -r /opt/pyterranetes/requirements_dev.txt"
+RUN bash -c "source ~/.bashrc && pyenv shell 3.7.2 && pip install --upgrade pip && pip install -r /opt/pyterranetes/requirements_dev.txt"
     
 RUN curl -O https://releases.hashicorp.com/terraform/0.11.11/terraform_0.11.11_linux_amd64.zip
 RUN unzip terraform_0.11.11_linux_amd64.zip
