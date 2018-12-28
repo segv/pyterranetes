@@ -27,8 +27,8 @@ test:build-docs: &make-docs
   stage: test-docs
   image: registry.gitlab.com/sig11/pyterranetes/cicd:20181227
   script:
-    - pip3 install --upgrade --force-reinstall -e .
-    - sphinx-build -W ./docs ./public
+    - source ~/.bashrc && pyenv shell 3.7.2 && pip install -e .
+    - source ~/.bashrc && pyenv shell 3.7.2 && sphinx-build -W ./docs ./public
 
 pages:
   <<: *make-docs
