@@ -269,12 +269,6 @@ class TerraformBlock():
     def render_as_hcl(self, output=None):
         raise NotImplementedError()  # pragma: no cover
 
-    def short_repr(self, output=None):
-        raise NotImplementedError()  # pragma: no cover
-
-    def __eq__(self, other):
-        return self.__dict__ == other.__dict__
-
 
 def _render_as_hcl_string(output, string):
     output.write(_format_as_hcl_string(string))
@@ -336,9 +330,6 @@ class NoArgsBlock(TerraformBlock):
         output.write(" ")
         _render_as_hcl(output, self.body)
 
-    def short_repr(self, output=None):
-        return "%s {%s}" % (self.KIND, "..." if self.body else "")
-
 
 class NameBlock(TerraformBlock):
     def __init__(self, name, body=None):
@@ -377,9 +368,6 @@ class NameBlock(TerraformBlock):
         output.write(" ")
         _render_as_hcl_string(output, self.name)
         _render_as_hcl(output, self.body)
-
-    def short_repr(self, output=None):
-        return "%s %s {%s}" % (self.KIND, _format_as_hcl_string(self.name), "..." if self.body else "")
 
 
 class TypeNameBlock(TerraformBlock):
@@ -433,9 +421,6 @@ class TypeNameBlock(TerraformBlock):
         output.write(" ")
         _render_as_hcl_string(output, self.name)
         _render_as_hcl(output, self.body)
-
-    def short_repr(self, output=None):
-        return "%s %s %s {%s}" % (self.KIND, _format_as_hcl_string(self.type), _format_as_hcl_string(self.name), "..." if self.body else "")
 
 
 class Terraform(NoArgsBlock):

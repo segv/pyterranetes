@@ -311,7 +311,7 @@ def test_copy_resource():
 
 def _terraform_as_pytest_id(v):
     if isinstance(v, tf.TerraformBlock):
-        return v.short_repr()
+        return repr(v)
 
 
 @pytest.mark.parametrize("context_class", [tf.Context, tf.HCLContext])
