@@ -29,6 +29,8 @@ class ConfigContext(BaseContext):
         self.data = data if data is not None else {}
 
     def add(self, data):
+        if isinstance(data, AutoData):
+            data = data.data()
         self.data = merge_dicts(self.data, data)
         return self
 
@@ -54,6 +56,8 @@ class INIContext(ConfigContext):
         self.configparser = configparser.ConfigParser()
 
     def add(self, data):
+        if isinstance(data, AutoData):
+            data = data.data()
         for key, value in data.items():
             self.configparser[key] = value
         return self
@@ -63,7 +67,7 @@ class INIContext(ConfigContext):
 
 
 class YAMLContext(ConfigContext):
-    """Context for yaml files."""
+    """Context for single document yaml files."""
 
     output_file_extension = ".yaml"
 
@@ -104,9 +108,10 @@ class AutoData:
             d = {}
             for key, value in self._data.items():
                 if isinstance(value, AutoData):
-                    d[key] = value.data()
+                    nested_data = value.data()
                 else:
-                    d[key] = value
+                    nested_data = value
+                d[key] = nested_data
             return d
         elif self._type == Sequence:
             d = []
@@ -147,14 +152,6 @@ class AutoData:
                 % (key, key.__class__)
             )
 
-    def __getitem__(self, key):
-        self._assert_for_key(key)
-
-        if key in self._data:
-            return self._data[key]
-        else:
-            return self.__setitem__(key, AutoData())
-
     def __getattr__(self, name):
         # NOTE _data and _type are actually on the object's __dict__
         # so this method isn't called for those properties. This means
@@ -169,7 +166,18 @@ class AutoData:
             self[name] = value
             return value
 
+    def __getitem__(self, key):
+        self._assert_for_key(key)
+
+        if key in self._data:
+            return self._data[key]
+        else:
+            return self.__setitem__(key, AutoData())
+
     def __setitem__(self, key, value):
         self._assert_for_key(key)
         self._data[key] = value
         return value
+
+    def __delitem__(self, key, value):
+        del self._data[key]
