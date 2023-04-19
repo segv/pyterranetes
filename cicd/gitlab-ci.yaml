@@ -10,13 +10,6 @@ lint:
     - pip install --quiet --requirement requirements_dev.txt
     - ./cicd/lint
 
-test:py36:
-  stage: test-python
-  image: python:3.6
-  script:
-    - pip install --quiet --requirement requirements_dev.txt
-    - tox -e py36
-
 test:py37:
   stage: test-python
   image: python:3.7
@@ -39,6 +32,22 @@ test:py39:
   script:
     - pip install --quiet --requirement requirements_dev.txt
     - tox -e py39
+  coverage: '/^TOTAL.*\s(\d+)%\s*$/'
+
+test:py310:
+  stage: test-python
+  image: python:3.10
+  script:
+    - pip install --quiet --requirement requirements_dev.txt
+    - tox -e py310
+  coverage: '/^TOTAL.*\s(\d+)%\s*$/'
+
+test:py311:
+  stage: test-python
+  image: python:3.11
+  script:
+    - pip install --quiet --requirement requirements_dev.txt
+    - tox -e py311
   coverage: '/^TOTAL.*\s(\d+)%\s*$/'
 
 test:build-docs:
