@@ -1,6 +1,6 @@
 # -*- yaml -*-
 
-image: python:3.7
+image: python:3.8
 
 stages: [ lint, test-python, test-docs, deploy ]
 
@@ -9,14 +9,6 @@ lint:
   script:
     - pip install --quiet --requirement requirements_dev.txt
     - ./cicd/lint
-
-test:py37:
-  stage: test-python
-  image: python:3.7
-  script:
-    - pip install --quiet --requirement requirements_dev.txt
-    - tox -e py37
-  coverage: '/^TOTAL.*\s(\d+)%\s*$/'
 
 test:py38:
   stage: test-python

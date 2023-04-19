@@ -1,7 +1,7 @@
 -e .
 pip-tools
 black
-flake8~=5.0
+flake8
 isort
 pytest
 pytest-rerunfailures

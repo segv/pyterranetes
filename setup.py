@@ -15,7 +15,7 @@ DESCRIPTION = "A toolkit for reducing duplication in terraform and k8s code."
 URL = 'https://segv.gitlab.io/pyterranetes/'
 EMAIL = 'mb@bese.it'
 AUTHOR = 'Marco Baringer'
-REQUIRES_PYTHON = '>=3.5.0'
+REQUIRES_PYTHON = '>=3.8.0'
 VERSION = None
 
 # What packages are required for this module to be executed?
