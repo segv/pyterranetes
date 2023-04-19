@@ -16,14 +16,10 @@ bleach==6.0.0
     # via readme-renderer
 build==0.10.0
     # via pip-tools
-cachetools==5.3.0
-    # via tox
 certifi==2022.12.7
     # via requests
 cffi==1.15.1
     # via cryptography
-chardet==5.1.0
-    # via tox
 charset-normalizer==3.1.0
     # via requests
 click==8.1.3
@@ -31,8 +27,6 @@ click==8.1.3
     #   black
     #   pip-tools
     #   pyterranetes
-colorama==0.4.6
-    # via tox
 coverage[toml]==7.2.3
     # via pytest-cov
 cryptography==40.0.2
@@ -92,7 +86,6 @@ packaging==23.1
     # via
     #   black
     #   build
-    #   pyproject-api
     #   pytest
     #   pytest-rerunfailures
     #   sphinx
@@ -106,12 +99,13 @@ pkginfo==1.9.6
 platformdirs==3.2.0
     # via
     #   black
-    #   tox
     #   virtualenv
 pluggy==1.0.0
     # via
     #   pytest
     #   tox
+py==1.11.0
+    # via tox
 pycodestyle==2.10.0
     # via flake8
 pycparser==2.21
@@ -125,8 +119,6 @@ pygments==2.15.1
     #   sphinx
 pyhcl==0.4.4
     # via pyterranetes
-pyproject-api==1.5.1
-    # via tox
 pyproject-hooks==1.0.0
     # via build
 pytest==7.3.1
@@ -166,7 +158,9 @@ ruamel-yaml-clib==0.2.7
 secretstorage==3.3.3
     # via keyring
 six==1.16.0
-    # via bleach
+    # via
+    #   bleach
+    #   tox
 snowballstemmer==2.2.0
     # via sphinx
 sphinx==6.1.3
@@ -188,11 +182,10 @@ tomli==2.0.1
     #   black
     #   build
     #   coverage
-    #   pyproject-api
     #   pyproject-hooks
     #   pytest
     #   tox
-tox==4.4.12
+tox==3.28.0
     # via
     #   -r requirements_dev.in
     #   tox-pyenv
