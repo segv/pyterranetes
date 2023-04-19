@@ -15,15 +15,15 @@ DESCRIPTION = "A toolkit for reducing duplication in terraform and k8s code."
 URL = 'https://segv.gitlab.io/pyterranetes/'
 EMAIL = 'mb@bese.it'
 AUTHOR = 'Marco Baringer'
-REQUIRES_PYTHON = '>=3.5.0'
+REQUIRES_PYTHON = '>=3.8.0'
 VERSION = None
 
 # What packages are required for this module to be executed?
 REQUIRED = [
-    'Click==7.1.2',
-    'ruamel.yaml==0.16.12',
-    'pyhcl==0.4.4',
-    'watchdog==0.10.3'
+    'Click>=8.0.0',
+    'ruamel.yaml>=0.16.13',
+    'pyhcl>=0.4.4',
+    'watchdog>=1.0.0'
 ]
 
 # What packages are optional?
