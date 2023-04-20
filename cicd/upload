@@ -2,6 +2,4 @@
 set -euo pipefail
 
 pip install twine
-env TWINE_USERNAME=${TWINE_USERNAME:-segv} \
-    TWINE_PASSWORD=${TWINE_PASSWORD:-$(pass segv@pypi.org)} \
-  python setup.py upload
+env TWINE_USERNAME=__token__ TWINE_PASSWORD="${TWINE_PASSWORD}" python setup.py upload
